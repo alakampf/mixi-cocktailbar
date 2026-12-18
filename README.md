@@ -26,6 +26,8 @@ Es gibt drei Wege. Jeder für sich genügt.
 
 Voreingestellt ist der Name Julius. Ist kein Name hinterlegt, fragt Mixi beim ersten Öffnen danach. Aus dem Vornamen entsteht automatisch der Titel, etwa „Julius' Cocktailbar“. Ein eigener Barname lässt sich ebenfalls eintragen.
 
+Der persönliche Sticker liegt als `public/sticker.webp` in der App. Er erscheint auf der Widmungskarte und als Stempel nach jedem fertigen Cocktail. Ein anderes Bild ersetzt einfach diese Datei. Ohne Sticker trägt man in `src/config.ts` bei `sticker` einen leeren Text ein.
+
 In `src/config.ts` stehen außerdem die Widmung, die Unterschrift und die Größen von Messbecher und Shaker.
 
 ## Auf dem Gerät installieren

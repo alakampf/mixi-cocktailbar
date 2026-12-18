@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { CONFIG } from '../config';
 import { LINES } from '../data/lines';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Glass } from '../art/Glass';
@@ -376,6 +377,19 @@ export function Prep() {
         <Confetti />
         <div className="relative z-10 flex w-full max-w-lg flex-col items-center">
           <div className="relative flex items-end justify-center">
+            {CONFIG.sticker && (
+              <motion.img
+                src={CONFIG.sticker}
+                alt={CONFIG.stickerAlt}
+                className="absolute -left-10 z-10 select-none drop-shadow-[0_8px_8px_rgba(29,43,95,0.3)] sm:-left-44"
+                style={{ width: 'min(34vw, 24vh, 14rem)', bottom: '60%' }}
+                draggable={false}
+                initial={{ scale: 3, rotate: 25, opacity: 0 }}
+                animate={{ scale: [3, 0.9, 1.06, 1], rotate: [25, -14, -10, -12], opacity: [0, 1, 1, 1] }}
+                transition={{ duration: 0.55, times: [0, 0.55, 0.8, 1], ease: 'easeOut', delay: 1.3 }}
+                onAnimationStart={() => window.setTimeout(() => sfx.plop(), 1600)}
+              />
+            )}
             <div className="h-40 w-40 sm:h-52 sm:w-52"><Mixi size="100%" mood="cheer" waving /></div>
             <motion.div className="h-44 w-32 sm:h-56 sm:w-40" initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 180, damping: 10, delay: 0.3 }}>
               <Glass size="100%" kind={recipe.glass} color={recipe.color} color2={recipe.color2} garnish={recipe.garnish} fizzy={recipe.items.some((i) => ING[i.id].fizzy)} creamy={recipe.items.some((i) => ING[i.id].role === 'creamy')} ice={recipe.items.some((i) => i.id === 'eis')} />

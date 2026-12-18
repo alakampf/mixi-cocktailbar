@@ -29,7 +29,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}', 'voice/index.json'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,webmanifest}', 'voice/index.json'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // Mixis aufgenommene Stimme: die Liste kommt in den festen Speicher,

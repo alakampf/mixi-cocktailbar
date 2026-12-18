@@ -18,6 +18,13 @@ export const CONFIG = {
   /** Unterschrift unter der Widmung. */
   signature: 'Dein Patenonkel Adrian',
 
+  /**
+   * Persönlicher Sticker (Bild in public/). Er erscheint auf der Widmungskarte und als Stempel
+   * nach jedem fertigen Cocktail. Leer = kein Sticker.
+   */
+  sticker: './sticker.webp',
+  stickerAlt: 'Sticker von Adrian und Julius: geprüft und für gut befunden',
+
   /** Fassungsvermögen des doppelseitigen Messbechers in ml. */
   jiggerSmall: 15,
   jiggerLarge: 30,

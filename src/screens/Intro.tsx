@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { LINES } from '../data/lines';
 import { useEffect, useState } from 'react';
 import { INK, Star } from '../art/base';
+import { CONFIG } from '../config';
 import { Mixi } from '../art/Mixi';
 import { sfx, unlockSound } from '../lib/sound';
 import { speak, stopSpeaking } from '../lib/speech';
@@ -135,10 +136,27 @@ export function Intro({ onDone }: { onDone: () => void }) {
               </div>
               {child && <p className="font-hand m-0 text-left text-3xl text-berry">Lieber {child},</p>}
               <p className="font-hand m-0 mt-1 whitespace-pre-line text-left text-[2rem] leading-[1.15] text-ink sm:text-[2.4rem]">{dedication}</p>
-              <p className="font-hand m-0 mt-4 text-right text-3xl text-teal-dark">{settings.signature}</p>
-              <svg viewBox="0 0 60 50" width={44} className="absolute bottom-5 left-6" aria-hidden="true">
-                <path d="M30 46S6 32 6 16A12 12 0 0 1 30 12A12 12 0 0 1 54 16C54 32 30 46 30 46Z" fill="#F2495C" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
-              </svg>
+              {CONFIG.sticker ? (
+                <div className="mt-2 flex items-end justify-between gap-2">
+                  <motion.img
+                    src={CONFIG.sticker}
+                    alt={CONFIG.stickerAlt}
+                    className="-mb-4 -ml-4 w-32 shrink-0 select-none drop-shadow-[0_6px_6px_rgba(29,43,95,0.25)] sm:w-40"
+                    draggable={false}
+                    initial={{ scale: 0, rotate: -40 }}
+                    animate={{ scale: 1, rotate: -7 }}
+                    transition={{ type: 'spring', stiffness: 220, damping: 11, delay: 0.9 }}
+                  />
+                  <p className="font-hand m-0 mb-2 text-right text-3xl text-teal-dark">{settings.signature}</p>
+                </div>
+              ) : (
+                <>
+                  <p className="font-hand m-0 mt-4 text-right text-3xl text-teal-dark">{settings.signature}</p>
+                  <svg viewBox="0 0 60 50" width={44} className="absolute bottom-5 left-6" aria-hidden="true">
+                    <path d="M30 46S6 32 6 16A12 12 0 0 1 30 12A12 12 0 0 1 54 16C54 32 30 46 30 46Z" fill="#F2495C" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+                  </svg>
+                </>
+              )}
             </div>
             <div className="mt-7 flex items-center gap-3">
               <SpeakBtn text={fullText} />
