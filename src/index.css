@@ -1,0 +1,301 @@
+@import '@fontsource-variable/fredoka/index.css';
+@import '@fontsource-variable/nunito/index.css';
+@import '@fontsource/caveat/latin-600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Gestaltungsidee: warme Papierfläche in Creme, große runde dunkelblaue Schrift,
+   Illustrationen wie Sticker mit dunkelblauer Kontur, Knöpfe plastisch mit farbiger Kante. */
+:root {
+  --cream: #fff4dc;
+  --cream-light: #fffaee;
+  --cream-dark: #f5e2b8;
+  --ink: #1d2b5f;
+  --mango: #ffb52e;
+  --berry: #f2495c;
+  --teal: #19b5ae;
+  --lime: #9ad13b;
+  --accent: #ffb52e;
+  --accent-d: #e08600;
+  --accent-l: #ffe2a3;
+  --accent-ink: #1d2b5f;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: 'Fredoka Variable', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  font-family: inherit;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* Papierhintergrund mit kleinen Sternen, Tropfen und Eiswürfeln */
+.paper {
+  background-color: var(--cream);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%23EFD9A6' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M40 30l3 8 8 3-8 3-3 8-3-8-8-3 8-3z'/%3E%3Cpath d='M200 60c5 7 8 11 8 15a8 8 0 01-16 0c0-4 3-8 8-15z'/%3E%3Crect x='110' y='120' width='20' height='20' rx='5' transform='rotate(18 120 130)'/%3E%3Cpath d='M210 200l3 8 8 3-8 3-3 8-3-8-8-3 8-3z'/%3E%3Cpath d='M50 190c4 6 7 9 7 13a7 7 0 01-14 0c0-4 3-7 7-13z'/%3E%3Ccircle cx='150' cy='30' r='5'/%3E%3Ccircle cx='30' cy='120' r='4'/%3E%3Ccircle cx='140' cy='220' r='4'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 260px 260px;
+}
+
+/* ── Plastische Knöpfe ───────────────────────────────────── */
+.btn {
+  --btn: var(--accent);
+  --btn-d: var(--accent-d);
+  --btn-ink: var(--accent-ink);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 58px;
+  padding: 0.7rem 1.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--btn);
+  color: var(--btn-ink);
+  font-weight: 600;
+  font-size: 1.3rem;
+  line-height: 1.1;
+  cursor: pointer;
+  box-shadow: 0 6px 0 var(--btn-d), 0 14px 18px -8px rgba(29, 43, 95, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s;
+}
+.btn:active:not(:disabled),
+.btn.is-down {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--btn-d), 0 4px 8px -4px rgba(29, 43, 95, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+.btn:disabled {
+  filter: grayscale(0.7);
+  opacity: 0.5;
+  cursor: default;
+}
+.btn:focus-visible,
+.tile:focus-visible,
+.chip:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
+.btn-lg {
+  min-height: 72px;
+  padding: 0.9rem 2.2rem;
+  font-size: 1.6rem;
+}
+.btn-sm {
+  min-height: 46px;
+  padding: 0.4rem 1.1rem;
+  font-size: 1.05rem;
+  box-shadow: 0 4px 0 var(--btn-d), 0 10px 14px -8px rgba(29, 43, 95, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+.btn-round {
+  width: 58px;
+  min-height: 58px;
+  padding: 0;
+}
+.btn-round.btn-sm {
+  width: 46px;
+}
+.btn-mango { --btn: #ffb52e; --btn-d: #e08600; --btn-ink: #1d2b5f; }
+.btn-berry { --btn: #f2495c; --btn-d: #bf2940; --btn-ink: #fff; }
+.btn-teal { --btn: #19b5ae; --btn-d: #0c827d; --btn-ink: #fff; }
+.btn-lime { --btn: #9ad13b; --btn-d: #699c17; --btn-ink: #1d2b5f; }
+.btn-grape { --btn: #8a63d2; --btn-d: #5f3fa6; --btn-ink: #fff; }
+.btn-sky { --btn: #6fc4ee; --btn-d: #3690bf; --btn-ink: #1d2b5f; }
+.btn-ink { --btn: #1d2b5f; --btn-d: #0e1736; --btn-ink: #fff; }
+.btn-cream { --btn: #fffaee; --btn-d: #e6cf9c; --btn-ink: #1d2b5f; }
+
+/* ── Kacheln und Chips ───────────────────────────────────── */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  border-radius: 1.6rem;
+  background: var(--cream-light);
+  box-shadow: 0 5px 0 #e9d3a2, 0 12px 16px -10px rgba(29, 43, 95, 0.35);
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.2s;
+}
+.tile:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #e9d3a2, 0 4px 8px -6px rgba(29, 43, 95, 0.35);
+}
+.tile.is-on {
+  background: var(--accent-l);
+  box-shadow: 0 5px 0 var(--accent-d), 0 12px 16px -10px rgba(29, 43, 95, 0.35), inset 0 0 0 4px var(--accent);
+}
+.card {
+  border-radius: 2rem;
+  background: var(--cream-light);
+  box-shadow: 0 6px 0 #ecd7a8, 0 18px 26px -16px rgba(29, 43, 95, 0.4);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+  background: var(--cream-light);
+  box-shadow: 0 3px 0 #e9d3a2;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip.is-on {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 3px 0 #0e1736;
+}
+
+.font-hand {
+  font-family: 'Caveat', 'Bradley Hand', cursive;
+}
+
+/* Sprechblase */
+.bubble {
+  position: relative;
+  border-radius: 1.6rem;
+  background: #fff;
+  box-shadow: 0 4px 0 #ecd7a8, 0 12px 18px -12px rgba(29, 43, 95, 0.35);
+}
+.bubble::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  bottom: 22px;
+  width: 24px;
+  height: 24px;
+  background: #fff;
+  border-radius: 6px;
+  transform: rotate(45deg);
+}
+.bubble.bubble-up::before {
+  left: 50%;
+  top: -9px;
+  bottom: auto;
+  margin-left: -12px;
+}
+
+/* ── Kleine Dauer-Animationen ────────────────────────────── */
+@keyframes mixi-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.08); }
+}
+.mixi-blink { animation: mixi-blink 4.2s infinite; }
+
+@keyframes mixi-bubble {
+  0% { transform: translateY(0); opacity: 0.2; }
+  30% { opacity: 0.8; }
+  100% { transform: translateY(-26px); opacity: 0; }
+}
+.mixi-bubble { animation: mixi-bubble 2.2s infinite ease-in; }
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-8px) rotate(calc(var(--r, 0deg) + 4deg)); }
+}
+.floaty { animation: floaty 3.6s infinite ease-in-out; }
+
+@keyframes twinkle {
+  0%, 100% { transform: scale(0.6) rotate(0deg); opacity: 0.5; }
+  50% { transform: scale(1.15) rotate(20deg); opacity: 1; }
+}
+.twinkle { animation: twinkle 1.8s infinite ease-in-out; transform-origin: center; }
+
+@keyframes shine-sweep {
+  0% { transform: translateX(-130%) skewX(-20deg); }
+  60%, 100% { transform: translateX(230%) skewX(-20deg); }
+}
+.btn-shine { overflow: hidden; }
+.btn-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shine-sweep 2.6s infinite;
+  pointer-events: none;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+.safe-top { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+.safe-bottom { padding-bottom: max(0.9rem, env(safe-area-inset-bottom)); }
+.safe-x { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+
+/* Sammelalbum */
+.album-page {
+  background-color: #f7e9c8;
+  background-image: radial-gradient(rgba(29, 43, 95, 0.07) 1.5px, transparent 1.6px);
+  background-size: 22px 22px;
+}
+.polaroid {
+  background: #fffdf8;
+  border-radius: 10px;
+  padding: 10px 10px 14px;
+  box-shadow: 0 2px 0 #e7d5ad, 0 14px 22px -12px rgba(29, 43, 95, 0.5);
+}
+.tape {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 74px;
+  height: 24px;
+  margin-left: -37px;
+  border-radius: 3px;
+  opacity: 0.85;
+  transform: rotate(-3deg);
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 6px, transparent 6px 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mixi-blink, .mixi-bubble, .floaty, .twinkle, .btn-shine::after { animation: none; }
+}
+
+/* ── Drucken: nur die Rezeptkarte oder die Cocktailkarte ─── */
+.print-only { display: none; }
+@media print {
+  @page { margin: 12mm; }
+  body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+  .app-shell > *:not(.print-root) { display: none !important; }
+  .print-root { position: static !important; overflow: visible !important; height: auto !important; }
+  .print-root * { box-shadow: none !important; }
+  .print-scroll { overflow: visible !important; height: auto !important; }
+  .paper, .album-page { background: #fff !important; }
+}

@@ -1,0 +1,9 @@
+# Local secrets written by `elevenlabs onboard`
+/.env
+
+# Abhängigkeiten, Build und Hörproben
+node_modules/
+dist/
+voice-proben/
+mixi-cocktailbar-quellcode.zip
+mixi-app-fertig.zip
