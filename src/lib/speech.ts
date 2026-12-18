@@ -125,7 +125,14 @@ async function warmUp() {
     const nav = navigator as any;
     if (!nav.serviceWorker?.controller || nav.connection?.saveData || nav.onLine === false) return;
     const cache = await caches.open('mixi-stimme');
-    const known = new Set((await cache.keys()).map((r) => new URL(r.url).pathname.split('/').pop()?.split('.')[0]));
+    // Aufnahmen einer früheren Stimme zählen nicht und werden entfernt.
+    const voice = index?.voiceId ?? '';
+    const known = new Set<string | undefined>();
+    for (const req of await cache.keys()) {
+      const url = new URL(req.url);
+      if ((url.searchParams.get('v') ?? '') === voice) known.add(url.pathname.split('/').pop()?.split('.')[0]);
+      else await cache.delete(req);
+    }
     const missing = [...have].filter((k) => !known.has(k));
     for (let i = 0; i < missing.length; i += 4) {
       await Promise.all(missing.slice(i, i + 4).map((k) => fetch(clipUrl(k)).catch(() => undefined)));
