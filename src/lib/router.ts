@@ -55,9 +55,14 @@ export function back(fallback = 'start') {
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
   useEffect(() => {
-    const on = () => setRoute(parseHash(window.location.hash));
+    const on = () => {
+      const next = parseHash(window.location.hash);
+      setRoute((r) => (r.name === next.name && r.param === next.param ? r : next));
+    };
     window.addEventListener('hashchange', on);
     window.addEventListener('popstate', on);
+    // Eine Seite kann schon beim ersten Anzeigen weiterleiten, bevor hier jemand zuhört.
+    on();
     return () => {
       window.removeEventListener('hashchange', on);
       window.removeEventListener('popstate', on);

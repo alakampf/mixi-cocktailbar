@@ -12,8 +12,8 @@ import type { Recipe, Settings } from '../src/types';
 // Sammelt alle Sätze, die Mixi sprechen kann, sortiert nach Wichtigkeit.
 // Stufe 1: feste Sätze (Begrüßung, Zutatenbar, Hilfe, Regeln, Orden)
 // Stufe 2: Zubereitungsschritte der fertigen Cocktails
-// Stufe 3: Namen, Geschichten und Zutatenlisten der fertigen Cocktails
-// Stufe 4: Sätze für selbst erfundene Cocktails und seltene Hinweise
+// Stufe 3: Zubereitungsschritte für selbst erfundene Cocktails und für drei oder vier Gläser
+// Stufe 4: Namen, Geschichten und Zutatenlisten zum Antippen, seltene Hinweise
 
 export interface Line {
   key: string;
@@ -77,25 +77,25 @@ export function collect(o: CollectOptions = {}): Line[] {
   };
   for (const r of ready) stepsOf(r, 1, 2);
   for (const r of ready) stepsOf(r, 2, 2);
-
-  // Stufe 3
-  for (const r of ready) {
-    add(3, `${r.name}. ${r.story} ${r.deco}`);
-    add(3, needText(1));
-    for (const it of r.items) add(3, `${showItem(it, 1, jigger).text}.`);
-  }
-  for (const g of [2, 3, 4]) add(3, needText(g));
   for (const d of Object.values(DECO_TEXT)) add(3, d);
 
   // Stufe 4
-  for (const r of ready) for (const g of [3, 4]) stepsOf(r, g, 4);
+  for (const r of ready) {
+    add(4, `${r.name}. ${r.story} ${r.deco}`);
+    add(4, needText(1));
+    for (const it of r.items) add(4, `${showItem(it, 1, jigger).text}.`);
+  }
+  for (const g of [2, 3, 4]) add(4, needText(g));
+
+  // Stufe 3
+  for (const r of ready) for (const g of [3, 4]) stepsOf(r, g, 3);
   const mains = INGREDIENTS.filter((x) => x.main && x.role !== 'ice');
   let seed = 1;
   const invent = (picks: string[]) => {
     for (const allowExtras of [true, false]) {
       const r = generate({ picks, tastes: [], allowExtras, seed: seed++ }, settings);
       if (!r.safety.ok) continue;
-      stepsOf(r, 1, 4);
+      stepsOf(r, 1, 3);
     }
   };
   for (const a of mains) invent([a.id]);

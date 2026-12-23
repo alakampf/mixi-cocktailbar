@@ -9,13 +9,14 @@ import { barTitle } from '../config';
 import { ING } from '../data/ingredients';
 import { showItem } from '../engine/amounts';
 import { shade } from '../engine/color';
+import { nowForbidden } from '../engine/safety';
 import { getPhoto } from '../lib/db';
 import { go, swap } from '../lib/router';
 import { sfx } from '../lib/sound';
 import { jiggerOf, useStore } from '../lib/store';
 import type { BookEntry, Recipe } from '../types';
 import { Btn, MixiSays, Screen, Sheet, SpeakBtn, Stars, TopBar } from '../ui/kit';
-import { printPage } from './RecipeView';
+import { BannedNote, printPage } from './RecipeView';
 
 /** Lädt das Foto zu einem Eintrag als Bildadresse. */
 export function usePhoto(entry?: BookEntry): string | undefined {
@@ -175,6 +176,7 @@ export function BookPage({ id }: { id: string }) {
 
   const r = entry.recipe;
   const title = entry.customName || r.name;
+  const banned = nowForbidden(r, settings);
   const jigger = jiggerOf(settings);
   const shown = r.items.map((i) => ({ id: i.id, ...showItem(i, 1, jigger) }));
   const saveName = () => {
@@ -244,6 +246,8 @@ export function BookPage({ id }: { id: string }) {
               </div>
             )}
             <p className="m-0 mt-1 font-body text-lg font-bold leading-snug text-ink-soft">{r.story}</p>
+
+            {banned.length > 0 && <div className="mt-3"><BannedNote names={banned} /></div>}
 
             {/* Bewertung */}
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">

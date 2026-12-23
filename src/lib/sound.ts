@@ -20,7 +20,8 @@ function ac(): AudioContext | null {
       master.gain.value = volume * 0.6;
       master.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    // iPhone und iPad melden nach Anrufen oder App-Wechseln auch „interrupted“
+    if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
     return ctx;
   } catch {
     return null;

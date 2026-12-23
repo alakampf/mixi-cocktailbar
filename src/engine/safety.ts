@@ -22,6 +22,48 @@ export function isAllowed(id: string, s: Pick<Settings, 'allergies' | 'excluded'
   return !ing.allergens.some((a) => s.allergies.includes(a));
 }
 
+/** Lebensmittel, die nur in der Dekoration stecken. Mindestens eine der genannten Zutaten muss erlaubt sein. */
+const DECO_FOODS: [RegExp, string[]][] = [
+  [/Apfel/i, ['apfel']],
+  [/Ananassaft/i, ['ananassaft']],
+  [/Ananas(?!saft)/i, ['ananas']],
+  [/Erdbeer/i, ['erdbeere']],
+  [/Himbeer/i, ['himbeere']],
+  [/Blaubeer/i, ['blaubeere']],
+  [/\bBeeren/, ['himbeere', 'blaubeere', 'brombeere']],
+  [/Banane/i, ['banane']],
+  [/Kiwi/i, ['kiwi']],
+  [/Melone/i, ['wassermelone']],
+  [/Orangensaft/i, ['orangensaft']],
+  [/Orange(?!nsaft)/i, ['orange']],
+  [/Zitrone/i, ['zitrone']],
+  [/Limette/i, ['limette']],
+  [/Pfirsich/i, ['pfirsichsaft', 'pfirsich']],
+  [/Kokos/i, ['kokosmilch']],
+  [/Minz/i, ['minze']],
+  [/Zimt/i, ['zimt']],
+  [/Vanille/i, ['vanille']],
+  [/Honig/i, ['honig']],
+];
+
+/** Auch die Dekoration darf nichts enthalten, was ausgeschlossen ist. */
+export function decoAllowed(deco: string, s: Pick<Settings, 'allergies' | 'excluded'>): boolean {
+  return DECO_FOODS.every(([re, ids]) => !re.test(deco) || ids.some((id) => isAllowed(id, s)));
+}
+
+/**
+ * Prüft ein gespeichertes Rezept gegen die heutigen Einstellungen.
+ * Liefert die Namen der Zutaten, die inzwischen nicht mehr erlaubt sind.
+ */
+export function nowForbidden(recipe: Pick<Recipe, 'items' | 'deco'>, s: Pick<Settings, 'allergies' | 'excluded'>): string[] {
+  const out = recipe.items.filter((i) => !isAllowed(i.id, s)).map((i) => ING[i.id]?.name ?? 'Unbekannte Zutat');
+  if (!out.length && !decoAllowed(recipe.deco, s)) out.push('die Dekoration');
+  return out;
+}
+
+/** „Milch“, „Milch und Honig“, „Milch, Honig und die Dekoration“ */
+export const joinNames = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} und ${n[n.length - 1]}` : n[0] ?? '');
+
 export interface SafetyResult {
   ok: boolean;
   /** bestandene Prüfungen, kindgerecht formuliert */

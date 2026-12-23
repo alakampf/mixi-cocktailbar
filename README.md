@@ -98,9 +98,9 @@ npm run build
 | Stufe | Inhalt | Umfang |
 | --- | --- | --- |
 | 1 | Begrüßung, Widmung, Zutatenbar, Set, Regeln, Orden | rund 180 Sätze, 4.900 Zeichen |
-| 2 | Zubereitungsschritte der fertigen Cocktails für ein und zwei Gläser | rund 210 Sätze, 8.700 Zeichen |
-| 3 | Namen, Geschichten und Zutatenlisten der fertigen Cocktails | rund 400 Sätze, 13.400 Zeichen |
-| 4 | Sätze für erfundene Cocktails, drei und vier Gläser, seltene Hinweise | rund 330 Sätze, 9.600 Zeichen |
+| 2 | Zubereitungsschritte der fertigen Cocktails für ein und zwei Gläser | rund 210 Sätze, 9.200 Zeichen |
+| 3 | Zubereitungsschritte für erfundene Cocktails, für drei und vier Gläser und die Dekoideen | rund 85 Sätze, 3.200 Zeichen |
+| 4 | Namen, Geschichten und Zutatenlisten zum Antippen, seltene Hinweise | rund 640 Sätze, 20.000 Zeichen |
 
 Das Werkzeug nimmt die wichtigsten Sätze zuerst auf, hält sich an das Zeichenlimit und überspringt bei jedem weiteren Lauf alles, was schon vorhanden ist. So lässt sich die Stimme über mehrere Monate mit dem kostenlosen Guthaben vervollständigen oder in einem Rutsch mit einem bezahlten Monat.
 

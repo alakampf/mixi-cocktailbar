@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { readBackup, type Backup } from '../lib/backup';
 import { LINES } from '../data/lines';
 import { IconCheck, IconGift, IconLock, IconTrash } from '../art/Icons';
 import { IngredientArt } from '../art/IngredientArt';
@@ -10,7 +11,7 @@ import { WORLDS } from '../data/worlds';
 import { aiEnabled } from '../lib/ai';
 import { swap } from '../lib/router';
 import { sfx } from '../lib/sound';
-import { onVoiceReady, speak, voiceInfo } from '../lib/speech';
+import { onVoiceReady, speak, voiceInfo, voiceStored } from '../lib/speech';
 import { useStore } from '../lib/store';
 import type { Allergen, Settings } from '../types';
 import { Btn, Screen, Sheet, TopBar } from '../ui/kit';
@@ -111,6 +112,130 @@ function IngredientPicker({ value, onChange, tone }: { value: string[]; onChange
   );
 }
 
+/** Zahlenfeld für den Messbecher. Übernimmt den Wert erst nach dem Tippen, damit man in Ruhe schreiben kann. */
+function MlInput({ id, value, onCommit }: { id: string; value: number; onCommit: (n: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    const n = Number(draft);
+    if (draft !== null && draft.trim() && Number.isFinite(n) && n !== value) onCommit(n);
+    setDraft(null);
+  };
+  return (
+    <input
+      id={id}
+      type="text"
+      inputMode="numeric"
+      maxLength={3}
+      className={INPUT}
+      value={draft ?? String(value)}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+    />
+  );
+}
+
+/** Rezeptbuch, Fotos und Orden als Datei sichern und wieder einlesen. */
+function BackupSection() {
+  const exportAll = useStore((s) => s.exportAll);
+  const importAll = useStore((s) => s.importAll);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<Backup | null>(null);
+  const [msg, setMsg] = useState('');
+
+  const prepare = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      const day = new Date().toLocaleDateString('sv-SE');
+      setFile(new File([await exportAll()], `mixi-sicherung-${day}.json`, { type: 'application/json' }));
+    } catch {
+      setMsg('Die Sicherung hat nicht geklappt. Bitte versuche es noch einmal.');
+    }
+    setBusy(false);
+  };
+  // Eigener Schritt, denn das iPad öffnet das Teilen-Menü nur direkt nach einem Tippen.
+  const store = async (f: File) => {
+    const nav = navigator as any;
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    if (touch && nav.canShare?.({ files: [f] })) {
+      try {
+        await nav.share({ files: [f] });
+        setMsg('Die Sicherung wurde weitergegeben.');
+        setFile(null);
+        return;
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(f);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setMsg('Die Sicherung liegt bei den Downloads.');
+    setFile(null);
+  };
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setMsg('');
+    const b = readBackup(await f.text().catch(() => ''));
+    if (b) setFound(b);
+    else setMsg('Diese Datei ist keine Sicherung von Mixi.');
+  };
+  const restore = async (b: Backup) => {
+    setFound(null);
+    setBusy(true);
+    try {
+      const n = await importAll(b);
+      sfx.success();
+      setMsg(n === 0 ? 'Alles übernommen. Neue Rezepte waren nicht dabei.' : `Alles übernommen, dazu ${n === 1 ? 'ein Rezept' : `${n} Rezepte`} ins Rezeptbuch gelegt.`);
+    } catch {
+      setMsg('Das Einlesen hat nicht geklappt. Bitte versuche es noch einmal.');
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Section title="Sicherung" hint="Speichert Rezeptbuch, Fotos, Orden und Einstellungen in einer Datei. Praktisch für ein neues Gerät oder falls die App einmal gelöscht wird. Die Datei enthält den Namen und die Fotos, also bitte gut aufheben.">
+      <div className="flex flex-wrap gap-3">
+        {file ? (
+          <Btn size="sm" color="teal" onClick={() => void store(file)}>
+            <IconCheck size={22} /> Datei jetzt ablegen
+          </Btn>
+        ) : (
+          <Btn size="sm" color="mango" disabled={busy} onClick={() => void prepare()}>Sicherung erstellen</Btn>
+        )}
+        <label className={`btn btn-sm btn-cream cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+          Sicherung einlesen
+          <input id="p-sicherung" type="file" accept=".json,application/json" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+        </label>
+      </div>
+      {msg && <p role="status" className="m-0 mt-3 font-body text-[0.95rem] font-bold leading-snug">{msg}</p>}
+      <Sheet open={!!found} onClose={() => setFound(null)}>
+        {found && (
+          <div className="flex flex-col items-center pb-4 text-center">
+            <div className="h-24 w-24"><Mixi size="100%" mood="happy" /></div>
+            <p className="m-0 mt-2 text-2xl font-semibold">Diese Sicherung einlesen?</p>
+            <p className="m-0 mt-1 font-body text-base font-bold text-ink-soft">
+              Sie enthält {found.book.length === 1 ? 'ein Rezept' : `${found.book.length} Rezepte`} und {found.stats.badges?.length === 1 ? 'einen Orden' : `${found.stats.badges?.length ?? 0} Orden`}. Vorhandene Rezepte bleiben erhalten, die Einstellungen kommen aus der Datei. Allergien werden nur ergänzt, nie entfernt.
+            </p>
+            <div className="mt-4 flex w-full gap-3">
+              <Btn color="cream" className="flex-1" onClick={() => setFound(null)}>Abbrechen</Btn>
+              <Btn color="teal" className="flex-1" onClick={() => void restore(found)}>Einlesen</Btn>
+            </div>
+          </div>
+        )}
+      </Sheet>
+    </Section>
+  );
+}
+
 /** Kleine Rechenaufgabe, damit Kinder nicht versehentlich in den Bereich geraten. */
 function Gate({ onOpen }: { onOpen: () => void }) {
   const [a, b] = useMemo(() => [6 + Math.floor(Math.random() * 4), 3 + Math.floor(Math.random() * 6)], []);
@@ -155,7 +280,8 @@ export function Parents() {
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState(false);
   const [voice, setVoice] = useState(voiceInfo);
-  useEffect(() => onVoiceReady(() => setVoice(voiceInfo())), []);
+  const [stored, setStored] = useState(voiceStored);
+  useEffect(() => onVoiceReady(() => { setVoice(voiceInfo()); setStored(voiceStored()); }), []);
   const set = (patch: Partial<Settings>) => setSettings(patch);
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -268,11 +394,11 @@ export function Parents() {
                 <div className="grid flex-1 grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="p-js" className="block font-body text-sm font-bold">Kleine Seite (ml)</label>
-                    <input id="p-js" type="number" inputMode="numeric" min={5} max={60} className={INPUT} value={settings.jiggerSmall} onChange={(e) => setJigger(Number(e.target.value), settings.jiggerLarge)} />
+                    <MlInput id="p-js" value={settings.jiggerSmall} onCommit={(n) => setJigger(n, settings.jiggerLarge)} />
                   </div>
                   <div>
                     <label htmlFor="p-jl" className="block font-body text-sm font-bold">Große Seite (ml)</label>
-                    <input id="p-jl" type="number" inputMode="numeric" min={10} max={100} className={INPUT} value={settings.jiggerLarge} onChange={(e) => setJigger(settings.jiggerSmall, Number(e.target.value))} />
+                    <MlInput id="p-jl" value={settings.jiggerLarge} onCommit={(n) => setJigger(settings.jiggerSmall, n)} />
                   </div>
                 </div>
               </div>
@@ -293,11 +419,20 @@ export function Parents() {
                   ? `Mixi spricht mit einer aufgenommenen, natürlichen Stimme (${voice.count} Sätze). Alles andere liest die Stimme des Geräts. ${voice.credit}.`
                   : 'Mixi spricht mit der Stimme dieses Geräts. Auf iPhone und iPad klingt sie schöner, wenn in den Einstellungen unter Bedienungshilfen, Gesprochene Inhalte, Stimmen eine deutsche Stimme in der Qualität „Erweitert“ oder „Premium“ geladen ist.'}
               </p>
+              {voice.count > 0 && (
+                <p className="m-0 mt-2 font-body text-sm font-semibold leading-snug text-ink-soft" data-testid="stimme-offline">
+                  {stored.have >= stored.total
+                    ? 'Die Stimme ist vollständig auf dem Gerät gespeichert und klappt auch ohne Internet.'
+                    : `Die Stimme wird für die Nutzung ohne Internet geladen, ${stored.have} von ${stored.total} Sätzen sind schon da. Bitte die App so lange im WLAN offen lassen.`}
+                </p>
+              )}
               <div className="mt-3">
-                <Toggle on={settings.speech} onChange={(v) => { set({ speech: v }); if (v) window.setTimeout(() => speak(LINES.hello, true), 100); }} label="Vorlesen einschalten" hint="Mixi liest Texte mit der Stimme des Geräts vor." />
+                <Toggle on={settings.speech} onChange={(v) => { set({ speech: v }); if (v) window.setTimeout(() => speak(LINES.hello, true), 100); }} label="Vorlesen einschalten" hint="Ausgeschaltet spricht Mixi nur, wenn man auf einen Lautsprecher tippt." />
                 <Toggle on={settings.autoRead} onChange={(v) => set({ autoRead: v })} label="Automatisch vorlesen" hint="Mixi liest neue Seiten und jeden Zubereitungsschritt von selbst vor." />
               </div>
             </Section>
+
+            <BackupSection />
 
             <Section title="Sicherheit">
               <ul className="m-0 list-none p-0">

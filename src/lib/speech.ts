@@ -107,7 +107,7 @@ async function loadIndex() {
     index = data;
     have = new Set(data.clips);
     voiceListeners.forEach((l) => l());
-    window.setTimeout(warmUp, 5000);
+    window.setTimeout(() => void warmUp(), 4000);
   } catch {
     /* keine Aufnahmen vorhanden */
   }
@@ -116,14 +116,37 @@ if (typeof window !== 'undefined' && typeof fetch !== 'undefined') void loadInde
 
 const clipUrl = (key: string) => `${VOICE_DIR}${key}.${index?.ext ?? 'mp3'}?v=${encodeURIComponent(index?.voiceId ?? '')}`;
 
+/** Wie viele Aufnahmen schon fest auf dem Gerät liegen (für den Bereich für Erwachsene). */
+let stored = 0;
+let warming = false;
+export const voiceStored = () => ({ have: Math.min(stored, have.size), total: have.size });
+const setStored = (n: number) => {
+  stored = n;
+  voiceListeners.forEach((l) => l());
+};
+
+/** Wartet, bis der Service Worker die Seite betreut. Beim allerersten Start dauert das einen Moment. */
+async function controlled(sw: ServiceWorkerContainer): Promise<boolean> {
+  if (sw.controller) return true;
+  await sw.ready;
+  if (sw.controller) return true;
+  return new Promise((resolve) => {
+    const t = window.setTimeout(() => resolve(!!sw.controller), 30000);
+    sw.addEventListener('controllerchange', () => { window.clearTimeout(t); resolve(true); }, { once: true });
+  });
+}
+
 /**
  * Holt nach und nach alle Aufnahmen, damit Mixi später auch ohne Internet natürlich spricht.
- * Läuft nur in der installierten App mit Service Worker und nicht im Datensparmodus.
+ * Läuft nur mit Service Worker und nicht im Datensparmodus. Was fehlt, wird beim
+ * nächsten Öffnen oder sobald wieder Internet da ist nachgeholt.
  */
 async function warmUp() {
+  if (warming || !have.size) return;
+  warming = true;
   try {
     const nav = navigator as any;
-    if (!nav.serviceWorker?.controller || nav.connection?.saveData || nav.onLine === false) return;
+    if (!nav.serviceWorker || nav.connection?.saveData || !(await controlled(nav.serviceWorker))) return;
     const cache = await caches.open('mixi-stimme');
     // Aufnahmen einer früheren Stimme zählen nicht und werden entfernt.
     const voice = index?.voiceId ?? '';
@@ -134,13 +157,27 @@ async function warmUp() {
       else await cache.delete(req);
     }
     const missing = [...have].filter((k) => !known.has(k));
+    let n = have.size - missing.length;
+    setStored(n);
     for (let i = 0; i < missing.length; i += 4) {
-      await Promise.all(missing.slice(i, i + 4).map((k) => fetch(clipUrl(k)).catch(() => undefined)));
-      await new Promise((r) => setTimeout(r, 150));
+      if (nav.onLine === false) break;
+      const ok = await Promise.all(missing.slice(i, i + 4).map((k) => fetch(clipUrl(k)).then((r) => r.ok, () => false)));
+      n += ok.filter(Boolean).length;
+      setStored(n);
+      await new Promise((r) => setTimeout(r, 120));
     }
   } catch {
     /* dann eben beim nächsten Mal */
+  } finally {
+    warming = false;
   }
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  const again = () => {
+    if (document.visibilityState === 'visible' && stored < have.size) void warmUp();
+  };
+  window.addEventListener('online', again);
+  document.addEventListener('visibilitychange', again);
 }
 
 /** Schlüssel aller Sätze, falls es für jeden eine Aufnahme gibt. */

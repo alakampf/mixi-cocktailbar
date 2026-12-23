@@ -6,7 +6,7 @@ import { colorFamily, mixColor } from './color';
 import { clashes, groupAffinity, hardClash, kinship } from './harmony';
 import { inventName, inventStory } from './naming';
 import { makeRng, newSeed, pick, uid, type Rng } from './rng';
-import { checkRecipe, isAllowed, sanitizeItems } from './safety';
+import { checkRecipe, decoAllowed, isAllowed, sanitizeItems } from './safety';
 
 // ──────────────────────────────────────────────────────────────
 //  Mixis Rezeptgenerator
@@ -61,9 +61,9 @@ export const DECO_TEXT: Record<GarnishKind, string> = {
   kokosrand: 'Tauche den Glasrand in etwas Saft und dann in Kokosraspel.',
 };
 
-function chooseGarnish(ids: string[]): GarnishKind {
-  for (const [id, g] of GARNISH_BY_ID) if (ids.includes(id)) return g;
-  return 'stern';
+function chooseGarnish(ids: string[], ctx: Pick<Settings, 'allergies' | 'excluded'>): GarnishKind {
+  for (const [id, g] of GARNISH_BY_ID) if (ids.includes(id) && decoAllowed(DECO_TEXT[g], ctx)) return g;
+  return decoAllowed(DECO_TEXT.stern, ctx) ? 'stern' : 'none';
 }
 
 const ROLE_ORDER = { fruit: 0, sour: 1, base: 2, creamy: 3, sweet: 4, aroma: 5, ice: 6, fizz: 7 } as const;
@@ -188,9 +188,8 @@ export function fromBase(base: BaseRecipe, ctx: Ctx, source: Recipe['source'] = 
   const volume = items.reduce((s, i) => s + itemMl(i), 0);
   if (volume < 90) return null;
   const have = items.map((i) => i.id);
-  const garnishOk = base.garnish === 'none' || base.garnish === 'stern' ||
-    GARNISH_BY_ID.some(([id, g]) => g === base.garnish && isAllowed(id, ctx));
-  const garnish = garnishOk ? base.garnish : chooseGarnish(have);
+  const garnishOk = decoAllowed(base.deco, ctx) && decoAllowed(DECO_TEXT[base.garnish], ctx);
+  const garnish = garnishOk ? base.garnish : chooseGarnish(have, ctx);
   const r = finish(
     {
       items,
@@ -514,7 +513,7 @@ export function generate(input: GenInput, settings: Settings): Recipe {
 
   const items = [...bag.values()];
   const allIds = items.map((i) => i.id);
-  const garnish = chooseGarnish(allIds.filter((id) => picks.includes(id)).concat(allIds));
+  const garnish = chooseGarnish(allIds.filter((id) => picks.includes(id)).concat(allIds), ctx);
   let glass: GlassKind = pick(rng, ['becher', 'lang', 'kelch'] as GlassKind[]);
   if (has((i) => i.role === 'creamy')) glass = 'becher';
   if (wants('ueberraschend')) glass = 'kelch';

@@ -13,6 +13,7 @@ import { WORLD } from '../data/worlds';
 import { planRounds, shakeMlPerGlass, showItem } from '../engine/amounts';
 import { shade } from '../engine/color';
 import { variant } from '../engine/generator';
+import { joinNames, nowForbidden } from '../engine/safety';
 import { needText, toolsFor } from '../engine/steps';
 import { back, go, swap } from '../lib/router';
 import { sfx } from '../lib/sound';
@@ -26,6 +27,16 @@ export function printPage() {
   } catch {
     /* Drucken ist hier nicht möglich */
   }
+}
+
+/** Hinweis, wenn ein gespeichertes Rezept nicht mehr zu den Einstellungen passt. */
+export function BannedNote({ names }: { names: string[] }) {
+  return (
+    <div role="alert" className="mb-4 mt-1 rounded-[1.5rem] bg-berry-light px-4 py-3">
+      <p className="m-0 text-lg font-semibold leading-snug">Dieses Rezept passt nicht mehr zu euren Einstellungen.</p>
+      <p className="m-0 mt-0.5 font-body text-base font-bold leading-snug">Nicht erlaubt {names.length > 1 ? 'sind' : 'ist'} {joinNames(names)}.</p>
+    </div>
+  );
 }
 
 /** Die Rezeptkarte. */
@@ -57,6 +68,9 @@ export function RecipeView() {
   const heroBg = world ? world.bg : shade(recipe.color, 0.72);
   const heroLip = world ? world.bg2 : shade(recipe.color, 0.35);
   const speakAll = `${recipe.name}. ${recipe.story} ${needText(glasses)} ${shown.map((x) => `${x.text}.`).join(' ')} ${recipe.deco}`;
+
+  // Ein altes Rezept passt nach geänderten Allergie-Einstellungen vielleicht nicht mehr.
+  const banned = nowForbidden(recipe, settings);
 
   const again = () => {
     const next = variant(recipe, settings);
@@ -99,6 +113,7 @@ export function RecipeView() {
       />
 
       <div className="print-scroll safe-x no-scrollbar mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-y-auto pb-4">
+        {banned.length > 0 && <BannedNote names={banned} />}
         <AnimatePresence mode="wait">
           <motion.div key={recipe.id + flash} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="wide:flex wide:items-start wide:gap-6">
             {/* Kopf mit Glas, Name und Geschichte */}
@@ -227,9 +242,15 @@ export function RecipeView() {
         <Btn round color="cream" label="Noch einmal zaubern" sound="sparkle" onClick={again}>
           <IconRefresh size={28} />
         </Btn>
-        <Btn size="lg" color="teal" shine className="max-w-md flex-1" onClick={() => go('los')}>
-          <IconPlay size={28} /> Los geht’s!
-        </Btn>
+        {banned.length > 0 ? (
+          <Btn size="lg" color="berry" className="max-w-md flex-1" sound="sparkle" onClick={again}>
+            Passend neu zaubern
+          </Btn>
+        ) : (
+          <Btn size="lg" color="teal" shine className="max-w-md flex-1" onClick={() => go('los')}>
+            <IconPlay size={28} /> Los geht’s!
+          </Btn>
+        )}
       </footer>
 
       <Sheet open={seal} onClose={() => setSeal(false)}>

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { INGREDIENTS, ING } from '../data/ingredients';
+import { ALLERGEN_LABELS, INGREDIENTS, ING } from '../data/ingredients';
 import { RECIPES } from '../data/recipes';
 import { DEFAULT_SETTINGS } from '../lib/store';
-import type { Settings, Taste } from '../types';
+import type { Allergen, Settings, Taste } from '../types';
 import { jiggerParts, jiggerText, planRounds, showItem, snapMl, totalMlPerGlass } from './amounts';
 import { fromBase, generate, surprise, variant } from './generator';
 import { findClash } from './harmony';
 import { matchOne, matchText } from './match';
 import { makeRng } from './rng';
-import { checkRecipe } from './safety';
+import { checkRecipe, nowForbidden } from './safety';
 import { buildSteps } from './steps';
 
 const S: Settings = { ...DEFAULT_SETTINGS };
@@ -173,6 +173,60 @@ describe('Obst vorbereiten', () => {
         const r = fromBase(base, { ...S, hasBlender });
         if (!r) continue;
         for (const st of buildSteps(r, 2, J).steps) expect(st.text, base.id).not.toMatch(/Barlöffel zu Mus/);
+      }
+    }
+  });
+});
+
+describe('Sicherheit rund um Allergien', () => {
+  const allergens = Object.keys(ALLERGEN_LABELS) as Allergen[];
+  it('verwendet auch in der Dekoration nichts Ausgeschlossenes', () => {
+    for (const a of allergens) {
+      const ctx = { ...S, allergies: [a] };
+      for (const b of RECIPES) {
+        const r = fromBase(b, ctx);
+        if (r) expect(nowForbidden(r, ctx), `${a} ${b.id} ${r.deco}`).toEqual([]);
+      }
+      const main = INGREDIENTS.filter((i) => i.main).map((i) => i.id);
+      main.forEach((id, k) => {
+        const r = generate({ picks: [id, main[(k * 7 + 3) % main.length]], tastes: [], allowExtras: true, seed: k + 1 }, ctx);
+        expect(nowForbidden(r, ctx), `${a} ${id} ${r.deco}`).toEqual([]);
+      });
+    }
+    for (const i of INGREDIENTS.filter((x) => x.main && x.id !== 'wasser')) {
+      const ctx = { ...S, excluded: [i.id] };
+      for (const b of RECIPES) {
+        const r = fromBase(b, ctx);
+        if (r) expect(nowForbidden(r, ctx), `${i.id} ${b.id} ${r.deco}`).toEqual([]);
+      }
+    }
+  });
+  it('erkennt, wenn ein gespeichertes Rezept nicht mehr passt, und zaubert es passend neu', () => {
+    for (const b of RECIPES) {
+      const r = fromBase(b, S)!;
+      for (const a of allergens) {
+        const ctx = { ...S, allergies: [a] };
+        if (!nowForbidden(r, ctx).length) continue;
+        const v = variant(r, ctx as any);
+        expect(v.safety.ok, `${b.id} ${a}`).toBe(true);
+        expect(nowForbidden(v, ctx), `${b.id} ${a}`).toEqual([]);
+      }
+    }
+  });
+});
+
+describe('Anleitung', () => {
+  it('nennt den Barlöffel, wenn er gebraucht wird, und sagt „Zuerst“ nur beim leeren Shaker', () => {
+    for (const b of RECIPES) {
+      const r = fromBase(b, S)!;
+      for (const g of [1, 2, 3, 4]) {
+        const { steps } = buildSteps(r, g, { small: 15, large: 30 }, true);
+        const used = steps.slice(1).some((s) => /Barlöffel/.test(s.text) || !!s.parts?.spoons);
+        if (used) expect(steps[0].text, `${b.id} ${g}`).toMatch(/Barlöffel/);
+        const adds = steps.filter((s) => ['mash', 'squeeze', 'puree', 'pour', 'spoon', 'leaf', 'pinch', 'ice', 'round'].includes(s.scene));
+        adds.forEach((s, i) => {
+          if (/^Zuerst/.test(s.text)) expect(i === 0 || adds[i - 1].scene === 'round', `${b.id} ${s.text}`).toBe(true);
+        });
       }
     }
   });

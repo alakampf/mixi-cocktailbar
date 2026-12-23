@@ -100,3 +100,15 @@ export async function shrinkImage(file: Blob, maxSide = 1280): Promise<Blob> {
     return file;
   }
 }
+
+let asked = false;
+/** Bittet den Browser einmal, das Rezeptbuch nicht von selbst aufzuräumen. */
+export function keepStorage(): void {
+  if (asked) return;
+  asked = true;
+  try {
+    void navigator.storage?.persist?.().catch(() => false);
+  } catch {
+    /* nicht unterstützt */
+  }
+}

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CONFIG } from '../config';
 import { LINES } from '../data/lines';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Glass } from '../art/Glass';
 import { IconBack, IconBook, IconCamera, IconCheck, IconClose, IconHome, IconPlay } from '../art/Icons';
 import { IngredientArt } from '../art/IngredientArt';
@@ -10,15 +10,56 @@ import { PourArt } from '../art/Pour';
 import { Shaker, type ShakerBit } from '../art/Shaker';
 import { HelperBadge, Jigger, ToolArt } from '../art/Tools';
 import { ING } from '../data/ingredients';
+import { nowForbidden } from '../engine/safety';
 import { buildSteps, type Step } from '../engine/steps';
+import { clearProgress, readProgress, saveProgress } from '../lib/progress';
 import { back, swap } from '../lib/router';
 import { sfx, startShakeMusic, stopShakeMusic } from '../lib/sound';
 import { speak, stopSpeaking } from '../lib/speech';
 import { jiggerOf, useStore } from '../lib/store';
+import { useWakeLock } from '../lib/wake';
 import type { Recipe } from '../types';
 import { Btn, Confetti, JiggerRow, Screen, Sparkles, SpeakBtn } from '../ui/kit';
 
 const ADD_SCENES = ['mash', 'squeeze', 'puree', 'pour', 'spoon', 'leaf', 'pinch', 'ice'];
+
+/**
+ * Zeigt die Illustration so groß wie möglich, aber nie größer als der Platz dafür.
+ * So ragt im Querformat nichts über die Anweisung.
+ */
+function Fit({ children, max }: { children: ReactNode; max: number }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ scale: 1, width: 0 });
+  useLayoutEffect(() => {
+    const o = outer.current;
+    const i = inner.current;
+    if (!o || !i) return;
+    const measure = () => {
+      const W = o.clientWidth;
+      const H = o.clientHeight;
+      const w = i.offsetWidth;
+      const h = i.offsetHeight;
+      if (!W || !H || !w || !h) return;
+      const scale = Math.max(0.4, Math.min(max, (W - 12) / w, (H - 12) / h));
+      setFit((f) => (Math.abs(f.scale - scale) < 0.005 && f.width === W ? f : { scale, width: W }));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(o);
+    ro.observe(i);
+    return () => ro.disconnect();
+  }, [max]);
+  return (
+    <div ref={outer} className="flex h-full w-full items-center justify-center">
+      {/* Breite des Umbruchs: nur Reihen mit vielen Bildern (Werkzeug, Obst) brechen um */}
+      <div ref={inner} className="w-max shrink-0 origin-center" style={{ transform: `scale(${fit.scale})`, ['--fit' as string]: fit.width ? `${Math.max(280, fit.width - 12)}px` : '100vw' }}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 function Arrow() {
   return (
@@ -92,7 +133,7 @@ function Scene({ step, recipe, fill, shaking }: { step: Step; recipe: Recipe; fi
   switch (step.scene) {
     case 'tools':
       return (
-        <div className="flex flex-wrap items-end justify-center gap-2 sm:gap-4">
+        <div className="flex max-w-[var(--fit)] flex-wrap items-end justify-center gap-2 sm:gap-4">
           {recipe.method === 'shake' && <Pop className="h-36 w-24 sm:h-48 sm:w-32"><Shaker steel size="100%" /></Pop>}
           <Pop delay={0.12} className="h-24 w-24 sm:h-32 sm:w-32"><Jigger size="100%" /></Pop>
           {/Barlöffel/.test(step.text) && <Pop delay={0.24} className="h-24 w-24 sm:h-32 sm:w-32"><ToolArt id="spoon" /></Pop>}
@@ -103,7 +144,7 @@ function Scene({ step, recipe, fill, shaking }: { step: Step; recipe: Recipe; fi
       );
     case 'adult':
       return (
-        <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="flex max-w-[var(--fit)] flex-wrap items-center justify-center gap-3">
           {step.adult && <Pop><HelperBadge size={120} /></Pop>}
           {(step.ings ?? []).slice(0, 4).map((id, i) => (
             <Pop key={id} delay={0.1 * (i + 1)} className="h-24 w-24 sm:h-28 sm:w-28"><IngredientArt id={id} /></Pop>
@@ -145,7 +186,7 @@ function Scene({ step, recipe, fill, shaking }: { step: Step; recipe: Recipe; fi
             <motion.span className="absolute left-1/2 top-0 block h-4 w-3 -translate-x-1/2 rounded-full" style={{ background: ING[step.ing!].color }} animate={{ y: [0, 26], opacity: [1, 0] }} transition={{ duration: 0.8, repeat: Infinity }} />
           </Pop>
           <Arrow />
-          {shaker()}
+          {shakeTarget()}
         </div>
       );
     case 'puree':
@@ -284,20 +325,33 @@ export function Prep() {
   const book = useStore((s) => s.book);
 
   const plan = useMemo(() => (recipe ? buildSteps(recipe, glasses, jiggerOf(settings), settings.hasBlender) : null), [recipe, glasses, settings]);
-  const [index, setIndex] = useState(0);
+  // Nach einem Neuladen mittendrin geht es beim selben Schritt weiter.
+  const [index, setIndex] = useState(() => {
+    const p = readProgress();
+    return p && recipe && plan && p.recipeId === recipe.id && p.glasses === glasses && p.index < plan.steps.length ? p.index : 0;
+  });
   const [done, setDone] = useState(false);
   const [timer, setTimer] = useState<{ left: number; state: 'idle' | 'run' | 'done' }>({ left: 10, state: 'idle' });
   const tickRef = useRef<number | null>(null);
   const tracked = useRef(false);
+  useWakeLock();
 
   useEffect(() => {
     if (!recipe) swap('start');
+    // Sicherheit zuerst: Was heute ausgeschlossen ist, wird nicht zubereitet.
+    else if (nowForbidden(recipe, settings).length) swap('rezept');
     return () => {
+      clearProgress();
       stopShakeMusic();
       stopSpeaking();
       if (tickRef.current) window.clearInterval(tickRef.current);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (done || !recipe || !index) clearProgress();
+    else saveProgress(recipe.id, glasses, index);
+  }, [index, done, glasses, recipe]);
 
   const steps = plan?.steps ?? [];
   const step = steps[index];
@@ -428,6 +482,7 @@ export function Prep() {
   }
 
   const isShake = step.scene === 'shake';
+  const wideScale = window.innerWidth < 640 ? 1.1 : 1.5;
   const canFinish = !isShake || timer.state === 'done';
   const progress = (index + (canFinish && isShake ? 1 : 0.5)) / steps.length;
 
@@ -451,12 +506,12 @@ export function Prep() {
 
       <div className="safe-x mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col wide:flex-row wide:items-center wide:gap-6">
         {/* Illustration */}
-        <div className="relative flex min-h-[38%] flex-1 items-center justify-center wide:min-h-0">
+        <div className="relative min-h-[38%] flex-1 wide:min-h-0 wide:self-stretch">
           <AnimatePresence mode="wait">
-            <motion.div key={step.key} initial={{ opacity: 0, x: 60, scale: 0.92 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, x: -60, scale: 0.92 }} transition={{ duration: 0.25 }} className="flex w-full items-center justify-center">
-              <div className="origin-center sm:scale-125 wide:scale-150">
+            <motion.div key={step.key} initial={{ opacity: 0, x: 60, scale: 0.92 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, x: -60, scale: 0.92 }} transition={{ duration: 0.25 }} className="absolute inset-0">
+              <Fit max={wideScale}>
                 <Scene step={step} recipe={recipe} fill={fill} shaking={timer.state === 'run'} />
-              </div>
+              </Fit>
             </motion.div>
           </AnimatePresence>
           {step.round && step.scene !== 'round' && (

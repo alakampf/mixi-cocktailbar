@@ -5,7 +5,9 @@ import { ING } from '../data/ingredients';
 import { colorFamily } from '../engine/color';
 import { uid } from '../engine/rng';
 import type { BookEntry, Recipe, Settings, Stats, Taste, WorldId } from '../types';
-import { deleteEntry, loadBook, putEntry, putPhoto, shrinkImage } from './db';
+import { blobToDataUrl, dataUrlToBlob, mergeStats, writeBackup, type Backup } from './backup';
+import { deleteEntry, getPhoto, keepStorage, loadBook, putEntry, putPhoto, shrinkImage } from './db';
+import { clearProgress, readProgress } from './progress';
 import { configureSound } from './sound';
 import { configureSpeech } from './speech';
 import { load, remove, save } from './storage';
@@ -109,6 +111,10 @@ interface State {
 
   track: (event: TrackEvent) => void;
   popBadge: () => void;
+  /** Schreibt Rezeptbuch, Fotos, Orden und Einstellungen in einen Text (Sicherungsdatei). */
+  exportAll: () => Promise<string>;
+  /** Ergänzt die Daten aus einer Sicherung. Liefert die Zahl der neuen Rezepte. */
+  importAll: (b: Backup) => Promise<number>;
   /** Löscht alle gespeicherten Daten auf diesem Gerät. */
   resetAll: () => Promise<void>;
 }
@@ -128,7 +134,7 @@ export const useStore = create<State>((set, get) => ({
   stats: { ...DEFAULT_STATS, ...load<Partial<Stats>>(K_STATS, {}) },
   builder: EMPTY_BUILDER,
   recipe: load<Recipe | null>(K_RECIPE, null),
-  glasses: 1,
+  glasses: readProgress()?.glasses ?? 1,
   book: [],
   bookLoaded: false,
   newBadges: [],
@@ -203,6 +209,7 @@ export const useStore = create<State>((set, get) => ({
       ...patch,
     };
     await putEntry(entry);
+    keepStorage();
     const book = [entry, ...get().book];
     set({ book });
     const stats = { ...get().stats, saved: Math.max(get().stats.saved, book.length) };
@@ -265,7 +272,44 @@ export const useStore = create<State>((set, get) => ({
 
   popBadge: () => set({ newBadges: get().newBadges.slice(1) }),
 
+  exportAll: async () => {
+    const { settings, stats, book } = get();
+    const photos: Record<string, string> = {};
+    for (const e of book) {
+      if (!e.hasPhoto) continue;
+      const blob = await getPhoto(e.id);
+      const url = blob ? await blobToDataUrl(blob) : null;
+      if (url) photos[e.id] = url;
+    }
+    return writeBackup({ settings, stats, book, photos });
+  },
+
+  importAll: async (b) => {
+    const known = new Set(get().book.map((e) => e.id));
+    const recipes = new Set(get().book.map((e) => e.recipe.id));
+    const fresh = b.book.filter((e) => !known.has(e.id) && !recipes.has(e.recipe.id));
+    for (const e of fresh) {
+      if (b.photos[e.id]) {
+        await putPhoto(e.id, dataUrlToBlob(b.photos[e.id]));
+        e.hasPhoto = true;
+      }
+      await putEntry(e);
+    }
+    const now = get().settings;
+    // Allergien und ausgeschlossene Zutaten werden nur ergänzt, niemals still entfernt.
+    get().setSettings({
+      ...b.settings,
+      allergies: uniq([...now.allergies, ...(b.settings.allergies ?? [])]),
+      excluded: uniq([...now.excluded, ...(b.settings.excluded ?? [])]),
+    });
+    const stats = mergeStats(get().stats, b.stats);
+    save(K_STATS, stats);
+    set({ stats, book: [...fresh, ...get().book].sort((x, y) => y.savedAt - x.savedAt), photoVersion: get().photoVersion + 1 });
+    return fresh.length;
+  },
+
   resetAll: async () => {
+    clearProgress();
     for (const e of get().book) await deleteEntry(e.id);
     remove(K_SETTINGS);
     remove(K_STATS);

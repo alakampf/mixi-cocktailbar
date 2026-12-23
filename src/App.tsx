@@ -1,7 +1,8 @@
 import { AnimatePresence } from 'framer-motion';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { barTitle } from './config';
-import { useRoute } from './lib/router';
+import { readProgress } from './lib/progress';
+import { swap, useRoute } from './lib/router';
 import { stopSpeaking } from './lib/speech';
 import { useStore } from './lib/store';
 import { Badges } from './screens/Badges';
@@ -69,6 +70,9 @@ export default function App() {
 
   useEffect(() => {
     void initBook();
+    // Wurde die App mitten in der Zubereitung beendet, geht es dort weiter.
+    const s = useStore.getState();
+    if (s.settings.introSeen && s.recipe && readProgress()?.recipeId === s.recipe.id && !/^#\/?.+/.test(window.location.hash)) swap('los');
   }, [initBook]);
 
   useEffect(() => {

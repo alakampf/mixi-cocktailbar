@@ -83,7 +83,10 @@ export function buildSteps(recipe: Recipe, glasses: number, jigger: Jigger, hasB
   /** Maracuja wird ausgelöffelt, alles andere weiche Obst mit der Gabel zerdrückt. */
   const scooped = (id: string) => id === 'maracuja';
   const needsFork = recipe.items.some((i) => ING[i.id].prep === 'mash' && !scooped(i.id) && !i.inGlass);
-  const needsSpoon = recipe.items.some((i) => scooped(i.id) || ING[i.id].fizzy) || recipe.method === 'build';
+  // Der Barlöffel gehört auch dann dazu, wenn damit eine kleine Menge abgemessen wird.
+  const spoonMeasure =
+    inShaker.some((i) => rounds.some((g) => !!showItem(i, g, jigger).parts?.spoons)) || inGlass.some((i) => !!showItem(i, 1, jigger).parts?.spoons);
+  const needsSpoon = recipe.items.some((i) => scooped(i.id) || ING[i.id].fizzy) || spoonMeasure || recipe.method === 'build';
   const forkText = needsFork ? ' Du brauchst auch einen tiefen Teller und eine Gabel.' : '';
   if (recipe.method === 'shake') {
     push({
@@ -165,8 +168,7 @@ export function buildSteps(recipe: Recipe, glasses: number, jigger: Jigger, hasB
               : `Runde ${r + 1}! Spüle den Shaker kurz aus. Jetzt mixen wir ${g === 1 ? 'noch ein Glas' : `noch ${g} Gläser`}.`,
         });
       }
-      let firstPour = true;
-      for (const it of inShaker) {
+      for (const [pos, it] of inShaker.entries()) {
         const ing = ING[it.id];
         const shown = showItem(it, g, jigger);
         switch (ing.prep) {
@@ -195,8 +197,8 @@ export function buildSteps(recipe: Recipe, glasses: number, jigger: Jigger, hasB
                 text: `Gib ${asObject(shown.partsText || shown.qty)} ${ing.name} dazu.`,
               });
             } else {
-              add(pourText(it, g, firstPour, 'in den Shaker'));
-              firstPour = false;
+              // „Zuerst“ nur, wenn der Shaker wirklich noch leer ist
+              add(pourText(it, g, pos === 0, 'in den Shaker'));
             }
             break;
           case 'leaf':
@@ -236,14 +238,11 @@ export function buildSteps(recipe: Recipe, glasses: number, jigger: Jigger, hasB
     });
   } else {
     // ohne Schütteln: alles direkt ins Glas
-    let first = true;
-    for (const it of inShaker) {
+    for (const [pos, it] of inShaker.entries()) {
       const ing = ING[it.id];
       const shown = showItem(it, 1, jigger);
       if (ing.prep === 'pour' && ing.role !== 'sweet') {
-        const s = pourText(it, 1, first, glasses > 1 ? 'in jedes Glas' : 'ins Glas');
-        push(s);
-        first = false;
+        push(pourText(it, 1, pos === 0, glasses > 1 ? 'in jedes Glas' : 'ins Glas'));
       } else if (ing.prep === 'ice') push({ scene: 'ice', ing: it.id, qty: shown.qty, text: `Gib ${shown.text} ${glasses > 1 ? 'in jedes Glas' : 'ins Glas'}.` });
       else if (ing.prep === 'squeeze') push({ scene: 'squeeze', ing: it.id, qty: shown.qty, text: `Presse ${shown.text} aus. Gieße den Saft ${glasses > 1 ? 'in jedes Glas' : 'ins Glas'}.` });
       else if (ing.prep === 'mash') push(mashStep(it, glasses, glasses > 1 ? 'gerecht in die Gläser' : 'ins Glas'));
